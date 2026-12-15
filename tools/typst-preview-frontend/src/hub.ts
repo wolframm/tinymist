@@ -674,7 +674,9 @@ export function hubFitCommonPage(svgDoc: TypstDocument) {
 // A phone cannot hold a long document. construction-details as one page of
 // svg is 250,000 elements (164,000 glyphs alone), which took Safari to 1.6 GB
 // and iOS killed it; the drawings, the text layers and the renderer's own
-// memory were the lesser part. So a hub page keeps in the document only the
+// memory were the lesser part. Chrome on the Mac held it in a 3 GB renderer
+// of a million nodes and stopped answering. So every page — the hub's and the
+// Mac's — keeps in the document only the
 // pages within two screens of the view: the renderer still renders the whole
 // document, every time, and the page keeps each page's svg as text (by its
 // data-tid) and puts it in, or takes it out, as the view moves. Nothing is
@@ -812,18 +814,26 @@ function windowPages() {
   }
 }
 
-/// Keeps a hub page's document to the pages near the view.
+/// Keeps a page's document to the pages near the view, under the hub or not.
 export function hubWindowPages(svgDoc: TypstDocument, windowElem: TypstDomWindowElement) {
-  if (!hub) {
-    return;
-  }
   windowed = windowElem;
   svgDocRef = svgDoc;
   svgDoc.impl.svgFilter = emptyPages;
   const main = document.getElementById("typst-container-main");
   main?.addEventListener("scroll", scheduleWindow, { passive: true });
-  main?.addEventListener("scroll", () => scheduleSave(), { passive: true });
+  if (hub) {
+    main?.addEventListener("scroll", () => scheduleSave(), { passive: true });
+  }
   window.addEventListener("resize", scheduleWindow);
+}
+
+/// A page about to be measured — the target of a jump (typst.ts): an empty
+/// page has no size, and the jump would land elsewhere than on a full one.
+/// It is filled now; the window empties it again once it is out of reach.
+export function fillForJump(page: Element) {
+  if (windowed && page.childElementCount === 0) {
+    fill(page as SVGGElement);
+  }
 }
 
 let frame = 0;
@@ -845,6 +855,9 @@ export function hubAfterRender(docRoot: Element) {
   }
   afterRender();
   scheduleWindow();
+  if (!hub) {
+    return;
+  }
   renders += 1;
   if (load.unpacked && !load.drawn) {
     load.drawn = performance.now();

@@ -5,7 +5,7 @@
 // @param (id): string value of a unique event id
 // @doc (event.timeStamp): http://api.jquery.com/event.timeStamp/
 
-import { hubAfterRender } from "./hub";
+import { fillForJump, hubAfterRender } from "./hub";
 import { TypstDomWindowElement } from "typst-dom";
 
 // @bug (event.currentTime): https://bugzilla.mozilla.org/show_bug.cgi?id=238041
@@ -368,6 +368,7 @@ windowElem.handleTypstLocation = function (
         svgRect.top += (transform.f / dataHeight) * svgRect.height;
       }
 
+      fillForJump(page);
       const pageRect = page.getBoundingClientRect();
 
       const left = svgRect.left + (x / dataWidth) * svgRect.width;

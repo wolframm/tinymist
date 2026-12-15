@@ -769,7 +769,10 @@ export async function wsMain({ url, previewMode, isContentPreview }: WsArgs) {
         console.log("plugin initialized, build info:", await rendererBuildInfo());
 
         const svgDoc = createSvgDocument(kModule);
-        hubWindowPages(svgDoc, windowElem);
+        // the pages near the view only (hub.ts); a slide shows one page anyway
+        if (previewMode === PreviewMode.Doc && !isContentPreview) {
+          hubWindowPages(svgDoc, windowElem);
+        }
         restoreView(svgDoc);
         const wsDispose = setupSocket(svgDoc);
 
