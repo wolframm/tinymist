@@ -751,10 +751,13 @@ function emptyPages(svg: string): string {
       parts.push(svg.slice(copied, start));
       copied = tag.index;
     } else if (from !== tid) {
+      // every page of that tid: pages that draw the same share it, and
+      // typst-dom patches whichever of them its own order gives
       live ??= livePages();
-      const previous = live.find((p) => p.getAttribute("data-tid") === from);
-      if (previous && previous.childElementCount === 0) {
-        fill(previous);
+      for (const previous of live) {
+        if (previous.getAttribute("data-tid") === from && previous.childElementCount === 0) {
+          fill(previous);
+        }
       }
       changed.add(tid);
     }
@@ -787,7 +790,10 @@ function afterRender() {
   windowPages();
 }
 
-/// Fills the pages near the view and empties the others.
+/// Fills the pages near the view and empties the others. A page is emptied
+/// only when its text is kept under its tid: a page an update has patched is
+/// kept by `afterRender`, a frame or more later, and a scroll in between must
+/// not take it out before.
 function windowPages() {
   const main = document.getElementById("typst-container-main");
   const svg = document.querySelector("#typst-app > svg") as SVGElement | null;
@@ -809,22 +815,44 @@ function windowPages() {
     if (near && page.childElementCount === 0) {
       fill(page);
     } else if (!near && page.childElementCount > 0) {
-      page.replaceChildren();
+      const tid = page.getAttribute("data-tid") || "";
+      if (pageText.has(tid) && !changed.has(tid)) {
+        page.replaceChildren();
+      }
     }
   }
 }
 
+let listening = false;
 /// Keeps a page's document to the pages near the view, under the hub or not.
 export function hubWindowPages(svgDoc: TypstDocument, windowElem: TypstDomWindowElement) {
   windowed = windowElem;
   svgDocRef = svgDoc;
   svgDoc.impl.svgFilter = emptyPages;
+  if (listening) {
+    return;
+  }
+  listening = true;
   const main = document.getElementById("typst-container-main");
   main?.addEventListener("scroll", scheduleWindow, { passive: true });
   if (hub) {
     main?.addEventListener("scroll", () => scheduleSave(), { passive: true });
   }
   window.addEventListener("resize", scheduleWindow);
+}
+
+/// Ends the window and forgets its pages: for a session that ends (a webview
+/// that connects again, in another mode), and for a page of the Mac whose
+/// server renders partially — the pages out of view are canvas then, which
+/// the window cannot keep. The listeners stay and do nothing.
+export function hubWindowOff() {
+  if (svgDocRef) {
+    svgDocRef.impl.svgFilter = undefined;
+  }
+  windowed = undefined;
+  svgDocRef = undefined;
+  pageText.clear();
+  changed.clear();
 }
 
 /// A page about to be measured — the target of a jump (typst.ts): an empty

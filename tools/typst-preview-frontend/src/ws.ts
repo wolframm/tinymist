@@ -23,6 +23,7 @@ import {
   hub,
   hubConnect,
   hubFitCommonPage,
+  hubWindowOff,
   hubWindowPages,
   hubNavigate,
   hubProbeFailed,
@@ -721,6 +722,11 @@ export async function wsMain({ url, previewMode, isContentPreview }: WsArgs) {
         return;
       } else if (message[0] === "partial-rendering") {
         console.log("Experimental feature: partial rendering enabled");
+        // the connection's first message, before any page: a page of the Mac
+        // keeps all its pages (hub.ts); the hub's keeps its window
+        if (!hub) {
+          hubWindowOff();
+        }
         svgDoc.setPartialRendering(true);
         return;
       } else if (message[0] === "invert-colors") {
@@ -780,6 +786,7 @@ export async function wsMain({ url, previewMode, isContentPreview }: WsArgs) {
         resolveDispose(() => {
           // dispose ws first
           wsDispose();
+          hubWindowOff();
           // dispose kernel then
           kernelDispose(undefined);
         });
