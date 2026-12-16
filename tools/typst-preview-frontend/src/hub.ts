@@ -689,7 +689,11 @@ export function hubFitCommonPage(svgDoc: TypstDocument) {
 // that page's elements: that page is filled before typst-dom patches it, and
 // the result is kept as the changed page's text afterwards.
 const PAGE = /<g\s[^>]*class="typst-page"[^>]*>/g;
-const G = /<g(?:\s[^>]*?)?(\/)?>|<\/g>/g;
+// The tags in a page: a `<g>` (group 1: its attributes, group 2: the slash of
+// one that closes itself), a `</g>`, or any other element's opening tag. An
+// attribute is taken whole, quotes and all: a link's address, an image's alt
+// text keep `<` and `>` as written, and a `</g>` in them is not a tag.
+const G = /<g(?=[\s/>])((?:[^>"']|"[^"]*"|'[^']*')*?)(\/)?>|<\/g>|<[A-Za-z](?:[^>"']|"[^"]*"|'[^']*')*>/g;
 const pageText = new Map<string, string>();
 /// pages a render changed: their text is taken from the document after it
 const changed = new Set<string>();
@@ -732,7 +736,7 @@ function emptyPages(svg: string): string {
     for (; tag; tag = G.exec(svg)) {
       if (tag[0] === "</g>") {
         depth -= 1;
-      } else if (!tag[1]) {
+      } else if (tag[1] !== undefined && !tag[2]) {
         depth += 1;
       }
       if (depth === 0) {
@@ -862,6 +866,13 @@ export function fillForJump(page: Element) {
   if (windowed && page.childElementCount === 0) {
     fill(page as SVGGElement);
   }
+}
+
+/// After the document was fitted to another width (the contents panel opened,
+/// closed or resized): no scroll need follow, and the pages now in view are
+/// filled at the next frame.
+export function hubRewindow() {
+  scheduleWindow();
 }
 
 let frame = 0;

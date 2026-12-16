@@ -27,6 +27,7 @@ import {
   hubWindowPages,
   hubNavigate,
   hubProbeFailed,
+  hubRewindow,
   hubShowLastView,
   hubStatus,
   hubViewRestored,
@@ -117,7 +118,10 @@ export async function wsMain({ url, previewMode, isContentPreview }: WsArgs) {
             (window as any).handleTypstLocation(rootElem, page, x, y);
           }
         },
-        refit: () => svgDoc.impl.refit(),
+        refit: () => {
+          svgDoc.impl.refit();
+          hubRewindow();
+        },
         storageKey: `typst-preview-toc ${docKey}`,
       });
       toc = panel;
